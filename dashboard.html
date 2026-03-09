@@ -323,6 +323,8 @@
   <div class="chart-wrap"><canvas id="drawdownChart"></canvas></div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.11.0/sql-wasm.js"></script>
+<script src="db.js"></script>
 <script src="portfolio.js"></script>
 <script>
 // ── Render Summary Cards ──
@@ -664,17 +666,21 @@ function renderDrawdownChart() {
 }
 
 // ── Initialize ──
-renderSummary();
-renderPeriodTabs();
-renderPerfChart(60);
-renderAllocChart();
-renderDrift();
-renderYield();
-renderRiskTable();
-renderBenchTable();
-renderReturnTable();
-renderHeatmap();
-renderDrawdownChart();
+async function init() {
+  await loadDatabase();
+  renderSummary();
+  renderPeriodTabs();
+  renderPerfChart(60);
+  renderAllocChart();
+  renderDrift();
+  renderYield();
+  renderRiskTable();
+  renderBenchTable();
+  renderReturnTable();
+  renderHeatmap();
+  renderDrawdownChart();
+}
+init().catch(err => console.error('Dashboard init failed:', err));
 </script>
 </body>
 </html>

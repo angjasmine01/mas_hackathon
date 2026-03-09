@@ -1,49 +1,5 @@
-// ── Data Constants ──
-
-const PORTFOLIO = {
-  totalValue: 1_247_830,
-  initialValue: 1_000_000,
-  inceptionDate: '2021-01-01',
-  equity: { weight: 0.628, targetWeight: 0.60, ytdReturn: 12.4, yield: 1.45 },
-  bonds:  { weight: 0.372, targetWeight: 0.40, ytdReturn: 2.1, yield: 4.32 },
-};
-
-const BENCHMARKS = {
-  portfolio: { name: 'Portfolio', color: '#6366f1' },
-  spy:       { name: 'S&P 500', ticker: 'SPY', color: '#3b82f6' },
-  agg:       { name: 'US Agg Bond', ticker: 'AGG', color: '#06b6d4' },
-  blended:   { name: '60/40 Blend', ticker: '60 SPY/40 AGG', color: '#f59e0b' },
-};
-
-const RETURNS = {
-  portfolio: { mtd: 1.2, ytd: 8.7, '1y': 14.2, '3y': 8.9, '5y': 9.1, si: 9.4 },
-  spy:       { mtd: 1.5, ytd: 10.8, '1y': 18.3, '3y': 11.2, '5y': 12.4, si: 13.1 },
-  agg:       { mtd: 0.3, ytd: 1.8, '1y': 4.2, '3y': -0.8, '5y': 1.2, si: 1.5 },
-  blended:   { mtd: 1.0, ytd: 7.2, '1y': 12.6, '3y': 6.4, '5y': 7.9, si: 8.4 },
-};
-
-const RISK = {
-  portfolio: { vol: 10.2, sharpe: 0.87, sortino: 1.12, maxDD: -14.8, beta: 0.62, alpha: 1.8, trackErr: 2.1, calmar: 0.64 },
-  spy:       { vol: 16.8, sharpe: 0.73, sortino: 0.95, maxDD: -23.9, beta: 1.00, alpha: 0.0, trackErr: 0.0, calmar: 0.52 },
-  agg:       { vol: 5.4, sharpe: 0.22, sortino: 0.28, maxDD: -17.2, beta: 0.05, alpha: 0.0, trackErr: 0.0, calmar: 0.09 },
-  blended:   { vol: 10.8, sharpe: 0.73, sortino: 0.91, maxDD: -16.2, beta: 0.60, alpha: 0.0, trackErr: 0.0, calmar: 0.49 },
-};
-
-const MONTHLY_RETURNS = [
-  [0.8, -1.2, 2.5, 1.8, 0.3, -0.5, 1.2, 2.1, -1.8, 3.2, -0.4, 1.5],  // 2021
-  [-2.3, -1.5, 1.2, -3.1, 0.5, -2.8, 3.5, -1.2, -3.2, 2.8, 1.9, -0.5], // 2022
-  [3.2, -0.8, 1.5, 0.9, -0.3, 2.1, 1.8, -1.5, -2.1, 0.7, 4.2, 2.3],   // 2023
-  [0.5, 2.8, 1.2, -1.5, 2.3, 1.8, 0.9, -0.3, 1.5, -0.8, 3.1, 1.2],    // 2024
-  [1.8, -0.5, 0.3, 2.5, 1.2, -1.8, 3.2, 0.8, -0.5, 2.1, 1.5, 0.9],    // 2025
-  [2.1, 1.8, 1.2, 0, 0, 0, 0, 0, 0, 0, 0, 0],                          // 2026 (partial)
-];
-
-const YEARS = [2021, 2022, 2023, 2024, 2025, 2026];
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const PERIOD_MAP = { '1Y': 12, '3Y': 36, '5Y': 60, 'ALL': 62 };
-
-
 // ── Pure Calculation Functions ──
+// Data is loaded from SQLite via db.js (PORTFOLIO, RETURNS, RISK, etc.)
 
 function calcTotalReturn(totalValue, initialValue) {
   return (totalValue - initialValue) / initialValue * 100;
