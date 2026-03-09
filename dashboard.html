@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>60/40 Portfolio Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e4e6eb;
+    --muted: #8b8fa3;
+    --accent: #6366f1;
+    --green: #22c55e;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --cyan: #06b6d4;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .header h1 { font-size: 24px; font-weight: 700; }
+  .header h1 span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .badge {
+    background: rgba(99,102,241,.15);
+    color: var(--accent);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .last-updated { color: var(--muted); font-size: 13px; }
+
+  /* Summary cards */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .summary-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .summary-card .label {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 8px;
+  }
+  .summary-card .value {
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .summary-card .sub {
+    font-size: 13px;
+    margin-top: 4px;
+  }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+  .neutral { color: var(--amber); }
+
+  /* Grid layout */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 900px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+  }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(42,45,58,.5);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(99,102,241,.04); }
+
+  /* Allocation bar */
+  .alloc-bar-container { margin-top: 12px; }
+  .alloc-bar {
+    height: 12px;
+    border-radius: 6px;
+    display: flex;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .alloc-bar div { height: 100%; }
+  .alloc-legend {
+    display: flex;
+    gap: 20px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .alloc-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .alloc-legend .swatch {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+
+  /* Drift indicator */
+  .drift-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(42,45,58,.5);
+  }
+  .drift-row:last-child { border-bottom: none; }
+  .drift-label { font-size: 13px; }
+  .drift-bar-wrap {
+    width: 120px;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .drift-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width .3s;
+  }
+  .drift-val { font-size: 13px; font-weight: 600; min-width: 50px; text-align: right; }
+
+  /* Chart containers */
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 320px; }
+
+  /* Benchmark comparison highlight */
+  .bench-name {
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bench-ticker {
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(255,255,255,.05);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  /* Period selector */
+  .period-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .period-tab {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+    transition: all .15s;
+  }
+  .period-tab:hover { border-color: var(--accent); color: var(--text); }
+  .period-tab.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .full-width { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span>60/40</span> Portfolio Dashboard</h1>
+  <div class="header-right">
+    <span class="badge">Balanced Strategy</span>
+    <span class="last-updated">Updated: Mar 9, 2026</span>
+  </div>
+</div>
+
+<!-- Summary KPIs -->
+<div class="summary-row" id="summaryRow"></div>
+
+<!-- Row: Performance chart + Allocation -->
+<div class="grid-2">
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2><span class="dot" style="background:var(--accent)"></span>Cumulative Performance vs Benchmarks</h2>
+    <div class="period-tabs" id="periodTabs"></div>
+    <div class="chart-wrap"><canvas id="perfChart"></canvas></div>
+  </div>
+</div>
+
+<div class="grid-3">
+  <!-- Allocation -->
+  <div class="card">
+    <h2><span class="dot" style="background:var(--cyan)"></span>Asset Allocation</h2>
+    <div class="chart-wrap" style="max-width:220px;margin:0 auto;">
+      <canvas id="allocChart"></canvas>
+    </div>
+    <div class="alloc-bar-container" style="margin-top:20px">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Target</div>
+      <div class="alloc-bar">
+        <div style="width:60%;background:var(--accent)"></div>
+        <div style="width:40%;background:var(--cyan)"></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Current</div>
+      <div class="alloc-bar" id="currentAllocBar"></div>
+      <div class="alloc-legend">
+        <span><span class="swatch" style="background:var(--accent)"></span>Equity</span>
+        <span><span class="swatch" style="background:var(--cyan)"></span>Bonds</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drift -->
+  <div class="card">
+    <h2><span class="dot" style="background:var(--amber)"></span>Allocation Drift</h2>
+    <div id="driftSection"></div>
+    <div style="margin-top:16px;padding:12px;background:rgba(245,158,11,.08);border-radius:8px;font-size:12px;color:var(--amber);" id="rebalAlert"></div>
+  </div>
+
+  <!-- Yield & Income -->
+  <div class="card">
+    <h2><span class="dot" style="background:var(--green)"></span>Yield & Income</h2>
+    <div id="yieldSection"></div>
+  </div>
+</div>
+
+<!-- Row: Risk metrics + Benchmark comparison -->
+<div class="grid-2">
+  <div class="card">
+    <h2><span class="dot" style="background:var(--red)"></span>Risk Metrics</h2>
+    <table id="riskTable"></table>
+  </div>
+  <div class="card">
+    <h2><span class="dot" style="background:var(--blue)"></span>Benchmark Comparison</h2>
+    <table id="benchTable"></table>
+  </div>
+</div>
+
+<!-- Row: Return breakdown -->
+<div class="grid-2">
+  <div class="card">
+    <h2><span class="dot" style="background:var(--accent)"></span>Return Breakdown by Period</h2>
+    <table id="returnTable"></table>
+  </div>
+  <div class="card">
+    <h2><span class="dot" style="background:var(--cyan)"></span>Monthly Returns Heatmap</h2>
+    <div class="chart-wrap"><canvas id="heatmapChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Drawdown chart -->
+<div class="card" style="margin-bottom:24px">
+  <h2><span class="dot" style="background:var(--red)"></span>Drawdown History</h2>
+  <div class="chart-wrap"><canvas id="drawdownChart"></canvas></div>
+</div>
+
+<script src="portfolio.js"></script>
+<script>
+// ── Render Summary Cards ──
+function renderSummary() {
+  const totalReturn = calcTotalReturn(PORTFOLIO.totalValue, PORTFOLIO.initialValue).toFixed(1);
+  const cards = [
+    { label: 'Portfolio Value', value: '$' + PORTFOLIO.totalValue.toLocaleString(), sub: `<span class="positive">+${totalReturn}%</span> since inception`, },
+    { label: 'YTD Return', value: RETURNS.portfolio.ytd + '%', sub: `Benchmark: ${RETURNS.blended.ytd}%`, cls: RETURNS.portfolio.ytd >= 0 ? 'positive' : 'negative' },
+    { label: 'Sharpe Ratio', value: RISK.portfolio.sharpe.toFixed(2), sub: `Benchmark: ${RISK.blended.sharpe.toFixed(2)}`, cls: RISK.portfolio.sharpe > RISK.blended.sharpe ? 'positive' : 'negative' },
+    { label: 'Max Drawdown', value: RISK.portfolio.maxDD + '%', sub: `Benchmark: ${RISK.blended.maxDD}%`, cls: 'negative' },
+    { label: 'Annualized Vol', value: RISK.portfolio.vol + '%', sub: `Benchmark: ${RISK.blended.vol}%` },
+    { label: 'Alpha (Ann.)', value: (RISK.portfolio.alpha >= 0 ? '+' : '') + RISK.portfolio.alpha + '%', sub: 'vs 60/40 Blend', cls: RISK.portfolio.alpha >= 0 ? 'positive' : 'negative' },
+  ];
+  const row = document.getElementById('summaryRow');
+  row.innerHTML = cards.map(c => `
+    <div class="summary-card">
+      <div class="label">${c.label}</div>
+      <div class="value ${c.cls || ''}">${c.value}</div>
+      <div class="sub">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+// ── Performance Chart ──
+let perfChart;
+
+function renderPerfChart(months) {
+  const series = generatePerfSeries(months);
+  const labels = generateLabels(months);
+  const datasets = Object.entries(BENCHMARKS).map(([key, b]) => ({
+    label: b.name,
+    data: series[key],
+    borderColor: b.color,
+    backgroundColor: key === 'portfolio' ? 'rgba(99,102,241,.08)' : 'transparent',
+    fill: key === 'portfolio',
+    borderWidth: key === 'portfolio' ? 2.5 : 1.5,
+    pointRadius: 0,
+    tension: 0.3,
+  }));
+
+  if (perfChart) perfChart.destroy();
+  perfChart = new Chart(document.getElementById('perfChart'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#8b8fa3', usePointStyle: true, pointStyle: 'circle', padding: 20 } },
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(1)}%` } },
+      },
+      scales: {
+        x: { ticks: { color: '#8b8fa3', maxTicksLimit: 12 }, grid: { color: 'rgba(42,45,58,.5)' } },
+        y: { ticks: { color: '#8b8fa3', callback: v => v + '%' }, grid: { color: 'rgba(42,45,58,.5)' } },
+      },
+    },
+  });
+}
+
+function renderPeriodTabs() {
+  const container = document.getElementById('periodTabs');
+  container.innerHTML = Object.keys(PERIOD_MAP).map(p =>
+    `<button class="period-tab ${p === '5Y' ? 'active' : ''}" data-period="${p}">${p}</button>`
+  ).join('');
+  container.querySelectorAll('.period-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderPerfChart(PERIOD_MAP[btn.dataset.period]);
+    });
+  });
+}
+
+// ── Allocation Donut ──
+function renderAllocChart() {
+  const eqPct = (PORTFOLIO.equity.weight * 100).toFixed(1);
+  const bdPct = (PORTFOLIO.bonds.weight * 100).toFixed(1);
+  new Chart(document.getElementById('allocChart'), {
+    type: 'doughnut',
+    data: {
+      labels: [`Equity ${eqPct}%`, `Bonds ${bdPct}%`],
+      datasets: [{ data: [eqPct, bdPct], backgroundColor: ['#6366f1', '#06b6d4'], borderWidth: 0, cutout: '70%' }],
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, position: 'bottom', labels: { color: '#8b8fa3', padding: 16, usePointStyle: true, pointStyle: 'circle' } },
+      },
+    },
+  });
+
+  const bar = document.getElementById('currentAllocBar');
+  bar.innerHTML = `<div style="width:${eqPct}%;background:var(--accent)"></div><div style="width:${bdPct}%;background:var(--cyan)"></div>`;
+}
+
+// ── Drift ──
+function renderDrift() {
+  const items = [
+    { label: 'Equity', current: PORTFOLIO.equity.weight, target: PORTFOLIO.equity.targetWeight },
+    { label: 'Bonds', current: PORTFOLIO.bonds.weight, target: PORTFOLIO.bonds.targetWeight },
+  ];
+  const container = document.getElementById('driftSection');
+  container.innerHTML = items.map(item => {
+    const drift = calcDrift(item.current, item.target).toFixed(1);
+    const absDrift = Math.abs(drift);
+    const color = absDrift > 3 ? 'var(--red)' : absDrift > 1.5 ? 'var(--amber)' : 'var(--green)';
+    const sign = drift >= 0 ? '+' : '';
+    return `
+      <div class="drift-row">
+        <span class="drift-label">${item.label}</span>
+        <div class="drift-bar-wrap">
+          <div class="drift-bar-fill" style="width:${Math.min(absDrift * 10, 100)}%;background:${color}"></div>
+        </div>
+        <span class="drift-val" style="color:${color}">${sign}${drift}%</span>
+      </div>
+    `;
+  }).join('');
+
+  const totalDrift = calcDrift(PORTFOLIO.equity.weight, PORTFOLIO.equity.targetWeight);
+  const rebalStatus = getRebalanceStatus(totalDrift);
+  const alertEl = document.getElementById('rebalAlert');
+  if (rebalStatus === 'rebalance') {
+    alertEl.textContent = 'Rebalancing recommended — drift exceeds 3% threshold.';
+  } else if (rebalStatus === 'monitor') {
+    alertEl.textContent = 'Drift approaching threshold — monitor positions.';
+    alertEl.style.background = 'rgba(245,158,11,.06)';
+  } else {
+    alertEl.textContent = 'Allocation within target bands.';
+    alertEl.style.background = 'rgba(34,197,94,.06)';
+    alertEl.style.color = 'var(--green)';
+  }
+}
+
+// ── Yield ──
+function renderYield() {
+  const blendedYield = calcBlendedYield(PORTFOLIO).toFixed(2);
+  const annualIncome = calcAnnualIncome(PORTFOLIO.totalValue, parseFloat(blendedYield)).toFixed(0);
+  const container = document.getElementById('yieldSection');
+  container.innerHTML = `
+    <div style="text-align:center;margin:12px 0">
+      <div style="font-size:36px;font-weight:700;color:var(--green)">${blendedYield}%</div>
+      <div style="color:var(--muted);font-size:13px;margin-top:4px">Blended Portfolio Yield</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
+      <div style="text-align:center;padding:12px;background:rgba(99,102,241,.06);border-radius:8px">
+        <div style="font-size:18px;font-weight:600">${PORTFOLIO.equity.yield}%</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">Equity Yield</div>
+      </div>
+      <div style="text-align:center;padding:12px;background:rgba(6,182,212,.06);border-radius:8px">
+        <div style="font-size:18px;font-weight:600">${PORTFOLIO.bonds.yield}%</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">Bond Yield</div>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:16px;padding:12px;background:rgba(34,197,94,.06);border-radius:8px">
+      <div style="font-size:18px;font-weight:600;color:var(--green)">$${parseInt(annualIncome).toLocaleString()}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">Est. Annual Income</div>
+    </div>
+  `;
+}
+
+// ── Risk Metrics Table ──
+function renderRiskTable() {
+  const metrics = [
+    { name: 'Annualized Volatility', key: 'vol', fmt: v => v + '%' },
+    { name: 'Sharpe Ratio', key: 'sharpe', fmt: v => v.toFixed(2) },
+    { name: 'Sortino Ratio', key: 'sortino', fmt: v => v.toFixed(2) },
+    { name: 'Max Drawdown', key: 'maxDD', fmt: v => v + '%' },
+    { name: 'Beta (vs S&P 500)', key: 'beta', fmt: v => v.toFixed(2) },
+    { name: 'Alpha (Ann.)', key: 'alpha', fmt: v => (v >= 0 ? '+' : '') + v + '%' },
+    { name: 'Tracking Error', key: 'trackErr', fmt: v => v + '%' },
+    { name: 'Calmar Ratio', key: 'calmar', fmt: v => v.toFixed(2) },
+  ];
+  const table = document.getElementById('riskTable');
+  table.innerHTML = `
+    <thead><tr><th>Metric</th><th>Portfolio</th><th>60/40 Blend</th></tr></thead>
+    <tbody>
+      ${metrics.map(m => {
+        const pv = RISK.portfolio[m.key];
+        const bv = RISK.blended[m.key];
+        const better = isMetricBetter(m.key, pv, bv);
+        return `<tr>
+          <td>${m.name}</td>
+          <td style="font-weight:600;color:${better ? 'var(--green)' : 'var(--text)'}">${m.fmt(pv)}</td>
+          <td style="color:var(--muted)">${m.fmt(bv)}</td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  `;
+}
+
+// ── Benchmark Comparison Table ──
+function renderBenchTable() {
+  const keys = ['spy', 'agg', 'blended'];
+  const table = document.getElementById('benchTable');
+  table.innerHTML = `
+    <thead><tr><th>Benchmark</th><th>YTD</th><th>1Y</th><th>3Y Ann.</th><th>Sharpe</th><th>Max DD</th></tr></thead>
+    <tbody>
+      <tr style="background:rgba(99,102,241,.06)">
+        <td><span class="bench-name">Portfolio</span></td>
+        <td style="font-weight:600">${RETURNS.portfolio.ytd}%</td>
+        <td>${RETURNS.portfolio['1y']}%</td>
+        <td>${RETURNS.portfolio['3y']}%</td>
+        <td>${RISK.portfolio.sharpe.toFixed(2)}</td>
+        <td>${RISK.portfolio.maxDD}%</td>
+      </tr>
+      ${keys.map(k => `<tr>
+        <td><span class="bench-name">${BENCHMARKS[k].name} <span class="bench-ticker">${BENCHMARKS[k].ticker}</span></span></td>
+        <td>${RETURNS[k].ytd}%</td>
+        <td>${RETURNS[k]['1y']}%</td>
+        <td>${RETURNS[k]['3y']}%</td>
+        <td>${RISK[k].sharpe.toFixed(2)}</td>
+        <td>${RISK[k].maxDD}%</td>
+      </tr>`).join('')}
+    </tbody>
+  `;
+}
+
+// ── Return Breakdown Table ──
+function renderReturnTable() {
+  const periods = [
+    { label: 'MTD', key: 'mtd' },
+    { label: 'YTD', key: 'ytd' },
+    { label: '1 Year', key: '1y' },
+    { label: '3 Year (Ann.)', key: '3y' },
+    { label: '5 Year (Ann.)', key: '5y' },
+    { label: 'Since Inception (Ann.)', key: 'si' },
+  ];
+  const table = document.getElementById('returnTable');
+  table.innerHTML = `
+    <thead><tr><th>Period</th><th>Portfolio</th><th>60/40 Blend</th><th>Excess</th></tr></thead>
+    <tbody>
+      ${periods.map(p => {
+        const pv = RETURNS.portfolio[p.key];
+        const bv = RETURNS.blended[p.key];
+        const ex = calcExcessReturn(pv, bv).toFixed(1);
+        return `<tr>
+          <td>${p.label}</td>
+          <td style="font-weight:600">${pv >= 0 ? '+' : ''}${pv}%</td>
+          <td style="color:var(--muted)">${bv >= 0 ? '+' : ''}${bv}%</td>
+          <td class="${ex >= 0 ? 'positive' : 'negative'}" style="font-weight:600">${ex >= 0 ? '+' : ''}${ex}%</td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  `;
+}
+
+// ── Monthly Returns Heatmap ──
+function renderHeatmap() {
+  const ctx = document.getElementById('heatmapChart').getContext('2d');
+  const cellW = 48, cellH = 32, padL = 50, padT = 30;
+
+  const canvas = document.getElementById('heatmapChart');
+  canvas.width = padL + MONTHS.length * cellW + 20;
+  canvas.height = padT + YEARS.length * cellH + 10;
+  canvas.style.maxHeight = (padT + YEARS.length * cellH + 10) + 'px';
+
+  function getColor(v) {
+    if (v === 0 && MONTHLY_RETURNS[YEARS.length - 1]) {
+      // Check if this is a future month (zero but no data)
+      return 'rgba(42,45,58,.3)';
+    }
+    const intensity = Math.min(Math.abs(v) / 4, 1);
+    if (v >= 0) return `rgba(34,197,94,${0.15 + intensity * 0.6})`;
+    return `rgba(239,68,68,${0.15 + intensity * 0.6})`;
+  }
+
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Month headers
+  ctx.fillStyle = '#8b8fa3';
+  MONTHS.forEach((m, i) => ctx.fillText(m, padL + i * cellW + cellW / 2, 12));
+
+  // Year labels and cells
+  YEARS.forEach((yr, yi) => {
+    ctx.fillStyle = '#8b8fa3';
+    ctx.textAlign = 'right';
+    ctx.fillText(yr, padL - 8, padT + yi * cellH + cellH / 2);
+    ctx.textAlign = 'center';
+
+    MONTHS.forEach((_, mi) => {
+      const v = MONTHLY_RETURNS[yi][mi];
+      const x = padL + mi * cellW;
+      const y = padT + yi * cellH;
+
+      // Check if future month in 2026
+      const isFuture = yr === 2026 && mi >= 3;
+
+      ctx.fillStyle = isFuture ? 'rgba(42,45,58,.15)' : getColor(v);
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 2, cellW - 4, cellH - 4, 4);
+      ctx.fill();
+
+      if (!isFuture) {
+        ctx.fillStyle = Math.abs(v) > 2 ? '#fff' : '#e4e6eb';
+        ctx.fillText((v >= 0 ? '+' : '') + v.toFixed(1) + '%', x + cellW / 2, y + cellH / 2);
+      }
+    });
+  });
+}
+
+// ── Drawdown Chart ──
+function renderDrawdownChart() {
+  const months = 62;
+  const series = generatePerfSeries(months);
+  const labels = generateLabels(months);
+
+  const datasets = [
+    { key: 'portfolio', label: 'Portfolio', color: '#6366f1', fill: true },
+    { key: 'blended', label: '60/40 Blend', color: '#f59e0b', fill: false },
+  ].map(d => ({
+    label: d.label,
+    data: calcDrawdown(series[d.key]),
+    borderColor: d.color,
+    backgroundColor: d.fill ? 'rgba(99,102,241,.12)' : 'transparent',
+    fill: d.fill,
+    borderWidth: d.fill ? 2 : 1.5,
+    pointRadius: 0,
+    tension: 0.3,
+  }));
+
+  new Chart(document.getElementById('drawdownChart'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#8b8fa3', usePointStyle: true, pointStyle: 'circle', padding: 20 } },
+        tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%` } },
+      },
+      scales: {
+        x: { ticks: { color: '#8b8fa3', maxTicksLimit: 12 }, grid: { color: 'rgba(42,45,58,.5)' } },
+        y: { ticks: { color: '#8b8fa3', callback: v => v + '%' }, grid: { color: 'rgba(42,45,58,.5)' }, max: 0 },
+      },
+    },
+  });
+}
+
+// ── Initialize ──
+renderSummary();
+renderPeriodTabs();
+renderPerfChart(60);
+renderAllocChart();
+renderDrift();
+renderYield();
+renderRiskTable();
+renderBenchTable();
+renderReturnTable();
+renderHeatmap();
+renderDrawdownChart();
+</script>
+</body>
+</html>

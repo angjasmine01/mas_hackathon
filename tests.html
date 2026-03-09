@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Portfolio Dashboard — Tests</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f1117;
+    color: #e4e6eb;
+    padding: 32px;
+  }
+  h1 { font-size: 22px; margin-bottom: 8px; }
+  #summary {
+    font-size: 15px;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .summary-pass { background: rgba(34,197,94,.12); color: #22c55e; }
+  .summary-fail { background: rgba(239,68,68,.12); color: #ef4444; }
+  .group {
+    margin-bottom: 20px;
+  }
+  .group-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #8b8fa3;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #2a2d3a;
+  }
+  .test {
+    padding: 6px 12px;
+    font-size: 13px;
+    border-radius: 6px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .test.pass { background: rgba(34,197,94,.06); }
+  .test.fail { background: rgba(239,68,68,.08); }
+  .icon { font-size: 14px; flex-shrink: 0; }
+  .pass .icon { color: #22c55e; }
+  .fail .icon { color: #ef4444; }
+  .test-name { flex: 1; }
+  .fail-detail {
+    font-size: 12px;
+    color: #ef4444;
+    padding: 4px 12px 4px 32px;
+    word-break: break-all;
+  }
+</style>
+</head>
+<body>
+
+<h1>Portfolio Dashboard Tests</h1>
+<div id="summary"></div>
+<div id="results"></div>
+
+<script src="portfolio.js"></script>
+<script>
+// ── Minimal Test Framework ──
+const results = [];
+let currentGroup = '';
+
+function describe(name, fn) {
+  currentGroup = name;
+  fn();
+}
+
+function it(name, fn) {
+  try {
+    fn();
+    results.push({ group: currentGroup, name, pass: true });
+  } catch (e) {
+    results.push({ group: currentGroup, name, pass: false, error: e.message });
+  }
+}
+
+function expect(actual) {
+  return {
+    toBe(expected) {
+      if (actual !== expected)
+        throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    },
+    toBeCloseTo(expected, decimals = 2) {
+      const factor = Math.pow(10, decimals);
+      if (Math.round(actual * factor) !== Math.round(expected * factor))
+        throw new Error(`Expected ~${expected} (±${1/factor}), got ${actual}`);
+    },
+    toBeGreaterThan(expected) {
+      if (!(actual > expected))
+        throw new Error(`Expected ${actual} > ${expected}`);
+    },
+    toBeLessThan(expected) {
+      if (!(actual < expected))
+        throw new Error(`Expected ${actual} < ${expected}`);
+    },
+    toBeLessThanOrEqual(expected) {
+      if (!(actual <= expected))
+        throw new Error(`Expected ${actual} <= ${expected}`);
+    },
+    toEqual(expected) {
+      const a = JSON.stringify(actual), b = JSON.stringify(expected);
+      if (a !== b)
+        throw new Error(`Expected ${b}, got ${a}`);
+    },
+    toBeTruthy() {
+      if (!actual)
+        throw new Error(`Expected truthy, got ${JSON.stringify(actual)}`);
+    },
+    toBeFalsy() {
+      if (actual)
+        throw new Error(`Expected falsy, got ${JSON.stringify(actual)}`);
+    },
+    toContain(item) {
+      if (Array.isArray(actual)) {
+        if (!actual.includes(item))
+          throw new Error(`Array does not contain ${JSON.stringify(item)}`);
+      } else {
+        throw new Error(`toContain requires an array`);
+      }
+    },
+    toHaveLength(len) {
+      if (actual.length !== len)
+        throw new Error(`Expected length ${len}, got ${actual.length}`);
+    },
+  };
+}
+
+
+// ── Test Cases ──
+
+describe('calcTotalReturn', () => {
+  it('calculates positive return', () => {
+    expect(calcTotalReturn(1_200_000, 1_000_000)).toBeCloseTo(20.0);
+  });
+
+  it('calculates zero return', () => {
+    expect(calcTotalReturn(1_000_000, 1_000_000)).toBe(0);
+  });
+
+  it('calculates negative return (loss)', () => {
+    expect(calcTotalReturn(800_000, 1_000_000)).toBeCloseTo(-20.0);
+  });
+
+  it('calculates with actual portfolio data', () => {
+    const r = calcTotalReturn(PORTFOLIO.totalValue, PORTFOLIO.initialValue);
+    expect(r).toBeCloseTo(24.78);
+  });
+});
+
+
+describe('calcBlendedYield', () => {
+  it('calculates weighted average yield', () => {
+    const y = calcBlendedYield(PORTFOLIO);
+    // 0.628 * 1.45 + 0.372 * 4.32 = 0.9106 + 1.60704 = 2.51764
+    expect(y).toBeCloseTo(2.52, 1);
+  });
+
+  it('handles 100% equity portfolio', () => {
+    const p = { equity: { weight: 1.0, yield: 2.0 }, bonds: { weight: 0, yield: 5.0 } };
+    expect(calcBlendedYield(p)).toBeCloseTo(2.0);
+  });
+
+  it('handles 100% bond portfolio', () => {
+    const p = { equity: { weight: 0, yield: 2.0 }, bonds: { weight: 1.0, yield: 5.0 } };
+    expect(calcBlendedYield(p)).toBeCloseTo(5.0);
+  });
+});
+
+
+describe('calcAnnualIncome', () => {
+  it('calculates estimated annual income', () => {
+    expect(calcAnnualIncome(1_000_000, 3.0)).toBeCloseTo(30_000);
+  });
+
+  it('returns zero for zero yield', () => {
+    expect(calcAnnualIncome(1_000_000, 0)).toBe(0);
+  });
+
+  it('returns zero for zero portfolio value', () => {
+    expect(calcAnnualIncome(0, 5.0)).toBe(0);
+  });
+});
+
+
+describe('calcDrift', () => {
+  it('calculates positive drift (overweight)', () => {
+    expect(calcDrift(0.628, 0.60)).toBeCloseTo(2.8, 1);
+  });
+
+  it('calculates negative drift (underweight)', () => {
+    expect(calcDrift(0.372, 0.40)).toBeCloseTo(-2.8, 1);
+  });
+
+  it('returns zero when on target', () => {
+    expect(calcDrift(0.60, 0.60)).toBeCloseTo(0);
+  });
+});
+
+
+describe('getRebalanceStatus', () => {
+  it('returns "rebalance" when drift > 3%', () => {
+    expect(getRebalanceStatus(3.5)).toBe('rebalance');
+  });
+
+  it('returns "rebalance" for large negative drift', () => {
+    expect(getRebalanceStatus(-4.0)).toBe('rebalance');
+  });
+
+  it('returns "monitor" when drift is 1.5-3%', () => {
+    expect(getRebalanceStatus(2.0)).toBe('monitor');
+  });
+
+  it('returns "monitor" for negative drift in range', () => {
+    expect(getRebalanceStatus(-2.5)).toBe('monitor');
+  });
+
+  it('returns "ok" when drift < 1.5%', () => {
+    expect(getRebalanceStatus(1.0)).toBe('ok');
+  });
+
+  it('returns "ok" for zero drift', () => {
+    expect(getRebalanceStatus(0)).toBe('ok');
+  });
+
+  it('returns "monitor" at exactly 1.5 boundary', () => {
+    // 1.5 is NOT > 1.5, so should be "ok"
+    expect(getRebalanceStatus(1.5)).toBe('ok');
+  });
+
+  it('returns "rebalance" just above 3', () => {
+    expect(getRebalanceStatus(3.01)).toBe('rebalance');
+  });
+});
+
+
+describe('calcExcessReturn', () => {
+  it('calculates positive excess (outperformance)', () => {
+    expect(calcExcessReturn(10.0, 8.0)).toBeCloseTo(2.0);
+  });
+
+  it('calculates negative excess (underperformance)', () => {
+    expect(calcExcessReturn(5.0, 8.0)).toBeCloseTo(-3.0);
+  });
+
+  it('calculates zero when matching benchmark', () => {
+    expect(calcExcessReturn(7.0, 7.0)).toBe(0);
+  });
+
+  it('works with actual YTD data', () => {
+    const ex = calcExcessReturn(RETURNS.portfolio.ytd, RETURNS.blended.ytd);
+    expect(ex).toBeCloseTo(1.5, 1);
+  });
+});
+
+
+describe('isMetricBetter', () => {
+  it('volatility: lower is better', () => {
+    expect(isMetricBetter('vol', 10.2, 10.8)).toBeTruthy();
+    expect(isMetricBetter('vol', 11.0, 10.8)).toBeFalsy();
+  });
+
+  it('max drawdown: less negative is better', () => {
+    expect(isMetricBetter('maxDD', -14.8, -16.2)).toBeTruthy();
+    expect(isMetricBetter('maxDD', -20.0, -16.2)).toBeFalsy();
+  });
+
+  it('tracking error: lower is better', () => {
+    expect(isMetricBetter('trackErr', 1.5, 2.0)).toBeTruthy();
+    expect(isMetricBetter('trackErr', 3.0, 2.0)).toBeFalsy();
+  });
+
+  it('sharpe ratio: higher is better', () => {
+    expect(isMetricBetter('sharpe', 0.87, 0.73)).toBeTruthy();
+    expect(isMetricBetter('sharpe', 0.50, 0.73)).toBeFalsy();
+  });
+
+  it('sortino ratio: higher is better', () => {
+    expect(isMetricBetter('sortino', 1.12, 0.91)).toBeTruthy();
+  });
+
+  it('calmar ratio: higher is better', () => {
+    expect(isMetricBetter('calmar', 0.64, 0.49)).toBeTruthy();
+  });
+});
+
+
+describe('calcDrawdown', () => {
+  it('returns all zeros for monotonically increasing series', () => {
+    const dd = calcDrawdown([0, 5, 10, 15, 20]);
+    expect(dd).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('calculates drawdown after peak', () => {
+    const dd = calcDrawdown([0, 10, 20, 15, 10]);
+    expect(dd[0]).toBe(0);
+    expect(dd[2]).toBe(0);       // at peak
+    expect(dd[3]).toBeCloseTo(-5);  // 15 - 20
+    expect(dd[4]).toBeCloseTo(-10); // 10 - 20
+  });
+
+  it('resets drawdown after recovery to new peak', () => {
+    const dd = calcDrawdown([0, 10, 5, 15]);
+    expect(dd[2]).toBeCloseTo(-5);  // 5 - 10
+    expect(dd[3]).toBe(0);          // new peak at 15
+  });
+
+  it('handles single element', () => {
+    const dd = calcDrawdown([0]);
+    expect(dd).toEqual([0]);
+  });
+
+  it('handles all negative cumulative returns', () => {
+    // Starts at 0 (peak), then goes negative
+    const dd = calcDrawdown([0, -5, -10, -3]);
+    expect(dd[0]).toBe(0);
+    expect(dd[1]).toBeCloseTo(-5);
+    expect(dd[2]).toBeCloseTo(-10);
+    expect(dd[3]).toBeCloseTo(-3);
+  });
+});
+
+
+describe('generatePerfSeries', () => {
+  it('returns all four series keys', () => {
+    const s = generatePerfSeries(12);
+    expect(Object.keys(s)).toEqual(['portfolio', 'spy', 'agg', 'blended']);
+  });
+
+  it('each series has length = months + 1', () => {
+    const s = generatePerfSeries(12);
+    expect(s.portfolio).toHaveLength(13);
+    expect(s.spy).toHaveLength(13);
+    expect(s.agg).toHaveLength(13);
+    expect(s.blended).toHaveLength(13);
+  });
+
+  it('all series start at 0', () => {
+    const s = generatePerfSeries(24);
+    expect(s.portfolio[0]).toBe(0);
+    expect(s.spy[0]).toBe(0);
+    expect(s.agg[0]).toBe(0);
+    expect(s.blended[0]).toBe(0);
+  });
+
+  it('is deterministic (same seed produces same results)', () => {
+    const s1 = generatePerfSeries(12);
+    const s2 = generatePerfSeries(12);
+    expect(s1.portfolio).toEqual(s2.portfolio);
+    expect(s1.spy).toEqual(s2.spy);
+  });
+
+  it('returns numeric values (no NaN or Infinity)', () => {
+    const s = generatePerfSeries(60);
+    for (const key of Object.keys(s)) {
+      for (const val of s[key]) {
+        expect(isFinite(val)).toBeTruthy();
+      }
+    }
+  });
+});
+
+
+describe('generateLabels', () => {
+  it('returns correct count (months + 1)', () => {
+    expect(generateLabels(12)).toHaveLength(13);
+    expect(generateLabels(0)).toHaveLength(1);
+    expect(generateLabels(60)).toHaveLength(61);
+  });
+
+  it('labels are non-empty strings', () => {
+    const labels = generateLabels(6);
+    for (const l of labels) {
+      expect(typeof l === 'string' && l.length > 0).toBeTruthy();
+    }
+  });
+});
+
+
+describe('Data integrity', () => {
+  it('portfolio weights sum to ~1.0', () => {
+    const sum = PORTFOLIO.equity.weight + PORTFOLIO.bonds.weight;
+    expect(sum).toBeCloseTo(1.0, 1);
+  });
+
+  it('target weights sum to 1.0', () => {
+    const sum = PORTFOLIO.equity.targetWeight + PORTFOLIO.bonds.targetWeight;
+    expect(sum).toBe(1.0);
+  });
+
+  it('MONTHLY_RETURNS has correct dimensions', () => {
+    expect(MONTHLY_RETURNS).toHaveLength(YEARS.length);
+    for (const row of MONTHLY_RETURNS) {
+      expect(row).toHaveLength(12);
+    }
+  });
+
+  it('MONTHS has 12 entries', () => {
+    expect(MONTHS).toHaveLength(12);
+  });
+
+  it('all return periods exist for each benchmark', () => {
+    const periods = ['mtd', 'ytd', '1y', '3y', '5y', 'si'];
+    for (const key of ['portfolio', 'spy', 'agg', 'blended']) {
+      for (const p of periods) {
+        expect(typeof RETURNS[key][p] === 'number').toBeTruthy();
+      }
+    }
+  });
+
+  it('all risk metrics exist for each benchmark', () => {
+    const metrics = ['vol', 'sharpe', 'sortino', 'maxDD', 'beta', 'alpha', 'trackErr', 'calmar'];
+    for (const key of ['portfolio', 'spy', 'agg', 'blended']) {
+      for (const m of metrics) {
+        expect(typeof RISK[key][m] === 'number').toBeTruthy();
+      }
+    }
+  });
+});
+
+
+// ── Render Results ──
+function renderResults() {
+  const container = document.getElementById('results');
+  const summaryEl = document.getElementById('summary');
+  const passed = results.filter(r => r.pass).length;
+  const total = results.length;
+  const allPassed = passed === total;
+
+  summaryEl.className = allPassed ? 'summary-pass' : 'summary-fail';
+  summaryEl.textContent = allPassed
+    ? `All ${total} tests passed`
+    : `${passed}/${total} tests passed — ${total - passed} failed`;
+
+  // Group results
+  const groups = {};
+  for (const r of results) {
+    if (!groups[r.group]) groups[r.group] = [];
+    groups[r.group].push(r);
+  }
+
+  let html = '';
+  for (const [group, tests] of Object.entries(groups)) {
+    const groupPassed = tests.every(t => t.pass);
+    html += `<div class="group">`;
+    html += `<div class="group-title">${groupPassed ? '&#10003;' : '&#10007;'} ${group}</div>`;
+    for (const t of tests) {
+      html += `<div class="test ${t.pass ? 'pass' : 'fail'}">`;
+      html += `<span class="icon">${t.pass ? '&#10003;' : '&#10007;'}</span>`;
+      html += `<span class="test-name">${t.name}</span>`;
+      html += `</div>`;
+      if (!t.pass) {
+        html += `<div class="fail-detail">${t.error}</div>`;
+      }
+    }
+    html += `</div>`;
+  }
+  container.innerHTML = html;
+}
+
+renderResults();
+</script>
+</body>
+</html>
